@@ -39,3 +39,4 @@ Latest imported build is stored in browser local storage under:
 
 - `pobb.in` URLs are resolved through the raw endpoint (`/raw`) before decode.
 - This project uses `pob-parser` for PoB decode and URL handling.
+
