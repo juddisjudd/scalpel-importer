@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 1,
+  "id": "scalpel-importer",
+  "version": "1.0.0",
+  "name": "Scalpel Importer",
+  "description": "Import PoBs, pobb.in links, and official Path of Exile .build files directly inside Scalpel.",
+  "author": "juddisjudd",
+  "homepage": "https://github.com/juddisjudd/scalpel-importer",
+  "scalpelMinVersion": ">=0.9.9",
+  "poeVersions": [1, 2],
+  "iconUrl": "https://raw.githubusercontent.com/juddisjudd/scalpel-importer/main/resources/icon.png"
+}

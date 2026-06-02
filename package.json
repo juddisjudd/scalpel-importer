@@ -1,0 +1,26 @@
+{
+  "name": "scalpel-importer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node -e \"require('fs').copyFileSync('manifest.json', 'dist/manifest.json')\"",
+    "dev": "vite build --watch"
+  },
+  "dependencies": {
+    "@icon-park/react": "^1.4.2",
+    "@scalpelpoe/plugin-sdk": "^0.4.0",
+    "pob-parser": "^1.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^6.0.2",
+    "esbuild": "^0.27.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16"
+  }
+}
