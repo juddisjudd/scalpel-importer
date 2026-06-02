@@ -59,6 +59,9 @@ export interface ImportedItem {
   rarity: 'Normal' | 'Magic' | 'Rare' | 'Unique'
   mods: string[]
   corrupted: boolean
+  itemLevel: number | null
+  requiredLevel: number | null
+  levelInterval: [number, number] | null
 }
 
 export interface ImportedSkillSet {
@@ -100,6 +103,7 @@ interface GggSlot {
   inventory_id: string
   unique_name?: string
   additional_text?: string
+  level_interval?: [number, number]
 }
 
 interface GggBuild {
@@ -128,7 +132,7 @@ async function resolvePobInput(raw: string): Promise<string> {
 }
 
 function stripTags(line: string): string {
-  return line.replace(/\{[^}]*\}/g, '').trim()
+  return line.replace(/\{[^}]*\}/g, '').replace(/<[^>]*>/g, '').trim()
 }
 
 function stripGggMarkup(text: string): string {
@@ -190,6 +194,8 @@ function parseItemText(raw: string, slot: string): ImportedItem | null {
 
   const mods: string[] = []
   let corrupted = false
+  let itemLevel: number | null = null
+  let requiredLevel: number | null = null
 
   for (; idx < lines.length; idx++) {
     const line = lines[idx]
@@ -198,6 +204,19 @@ function parseItemText(raw: string, slot: string): ImportedItem | null {
       corrupted = true
       continue
     }
+
+    const levelReqMatch = line.match(/^LevelReq:\s*(\d+)/i)
+    if (levelReqMatch) {
+      requiredLevel = Number.parseInt(levelReqMatch[1], 10)
+      continue
+    }
+
+    const itemLevelMatch = line.match(/^Item Level:\s*(\d+)/i)
+    if (itemLevelMatch) {
+      itemLevel = Number.parseInt(itemLevelMatch[1], 10)
+      continue
+    }
+
     if (
       line.startsWith('Requirements:') ||
       line.startsWith('Sockets:') ||
@@ -224,7 +243,14 @@ function parseItemText(raw: string, slot: string): ImportedItem | null {
     rarity,
     mods,
     corrupted,
+    itemLevel,
+    requiredLevel,
+    levelInterval: null,
   }
+}
+
+function normalizeGggModLine(line: string): string {
+  return line.replace(/^\d+\.\s*/, '').trim()
 }
 
 function extractSkillGroups(root: Element): ImportedSkillGroup[] {
@@ -358,19 +384,31 @@ function gggSlotToItem(slot: GggSlot): ImportedItem | null {
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !/^-+$/.test(line))
 
+  const requiredLevel = Array.isArray(slot.level_interval) ? slot.level_interval[0] : null
+  const levelInterval: [number, number] | null =
+    Array.isArray(slot.level_interval) && slot.level_interval.length === 2
+      ? [slot.level_interval[0], slot.level_interval[1]]
+      : null
+
   if (slot.unique_name) {
+    const base = lines[0] ? normalizeGggModLine(lines[0]) : slot.unique_name
+    const mods = lines.slice(1).map(normalizeGggModLine).filter((line) => line.length > 0)
+
     return {
       slot: slotKey,
       name: slot.unique_name,
-      base: slot.unique_name,
+      base,
       rarity: 'Unique',
-      mods: lines,
+      mods,
       corrupted: false,
+      itemLevel: null,
+      requiredLevel,
+      levelInterval,
     }
   }
 
-  const name = lines[0] ?? slotKey
-  const mods = lines.slice(1)
+  const name = lines[0] ? normalizeGggModLine(lines[0]) : slotKey
+  const mods = lines.slice(1).map(normalizeGggModLine).filter((line) => line.length > 0)
   return {
     slot: slotKey,
     name,
@@ -378,6 +416,9 @@ function gggSlotToItem(slot: GggSlot): ImportedItem | null {
     rarity: mods.length > 0 ? 'Rare' : 'Normal',
     mods,
     corrupted: false,
+    itemLevel: null,
+    requiredLevel,
+    levelInterval,
   }
 }
 

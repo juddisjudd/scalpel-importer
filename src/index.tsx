@@ -6,7 +6,6 @@ import {
   Button,
   ErrorBanner,
   InfoChip,
-  Notice,
   Textarea,
   type ScalpelPluginContext,
 } from '@scalpelpoe/plugin-sdk'
@@ -77,31 +76,152 @@ function SkillGroups({ groups }: { groups: ImportedSkillGroup[] }): JSX.Element 
 }
 
 function Items({ items }: { items: ImportedItem[] }): JSX.Element {
+  const [openCardIndex, setOpenCardIndex] = useState<number | null>(null)
+
   if (!items.length) {
     return <div style={{ fontSize: 11, color: 'var(--text-dim, #9b9b9b)' }}>No items detected in this set.</div>
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
       {items.map((item, idx) => (
         <div
           key={`${item.slot}-${item.name}-${idx}`}
           style={{
+            position: 'relative',
+            zIndex: openCardIndex === idx ? 40 : 1,
             border: '1px solid var(--border, rgba(255,255,255,0.1))',
             borderRadius: 5,
             padding: 8,
             background: 'rgba(0,0,0,0.18)',
+            transition: 'border-color 120ms ease, background 120ms ease',
           }}
+          onMouseEnter={() => setOpenCardIndex(idx)}
+          onMouseLeave={() => setOpenCardIndex((current) => (current === idx ? null : current))}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ fontWeight: 600, fontSize: 12 }}>{item.name}</div>
-            <InfoChip label="Slot" size="sm">{item.slot}</InfoChip>
-          </div>
-          {item.base !== item.name && (
-            <div style={{ fontSize: 11, color: 'var(--text-dim, #9b9b9b)', marginTop: 3 }}>{item.base}</div>
+          {openCardIndex === idx && (
+            <div
+              role="tooltip"
+              aria-label="Item details"
+              style={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                zIndex: 60,
+                pointerEvents: 'none',
+                width: 360,
+                maxWidth: 'min(360px, 82vw)',
+                maxHeight: 280,
+                overflowY: 'auto',
+                padding: 12,
+                borderRadius: 8,
+                border: '1px solid var(--border, rgba(255,255,255,0.18))',
+                background: 'rgba(15,15,15,0.98)',
+                boxShadow: '0 12px 28px rgba(0,0,0,0.45)',
+                backdropFilter: 'blur(2px)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 11 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.35 }}>{item.name}</div>
+                  {item.base !== item.name && (
+                    <div style={{ fontSize: 11, color: 'var(--text-dim, #9b9b9b)', marginTop: 2 }}>{item.base}</div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <InfoChip label="Slot" size="sm">{item.slot}</InfoChip>
+                  <InfoChip label="Rarity" size="sm">{item.rarity}</InfoChip>
+                  {item.itemLevel !== null && <InfoChip label="iLvl" size="sm">{item.itemLevel}</InfoChip>}
+                  {item.requiredLevel !== null && <InfoChip label="Level" size="sm">{item.requiredLevel}</InfoChip>}
+                  {item.levelInterval && (
+                    <InfoChip label="Range" size="sm">{`${item.levelInterval[0]}-${item.levelInterval[1]}`}</InfoChip>
+                  )}
+                  <InfoChip label="Mods" size="sm">{item.mods.length}</InfoChip>
+                  {item.corrupted && <InfoChip label="State" size="sm">Corrupted</InfoChip>}
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--text-dim, #9b9b9b)', marginBottom: 4, letterSpacing: 0.2 }}>
+                    Modifiers
+                  </div>
+                  {item.mods.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {item.mods.map((mod, modIdx) => (
+                        <div
+                          key={`${item.name}-mod-${modIdx}`}
+                          style={{
+                            lineHeight: 1.35,
+                            padding: '3px 6px',
+                            borderRadius: 4,
+                            background: 'rgba(255,255,255,0.035)',
+                          }}
+                        >
+                          {mod}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ color: 'var(--text-dim, #9b9b9b)' }}>No explicit mods found.</div>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
-          <div style={{ marginTop: 5, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              fontSize: 10,
+              color: 'var(--text-dim, #9b9b9b)',
+              pointerEvents: 'none',
+              opacity: 0.9,
+            }}
+          >
+            Hover for details
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 600,
+                  fontSize: 12,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+                title={item.name}
+              >
+                {item.name}
+              </div>
+              {item.base !== item.name && (
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--text-dim, #9b9b9b)',
+                    marginTop: 2,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                  title={item.base}
+                >
+                  {item.base}
+                </div>
+              )}
+            </div>
+          </div>
+          <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <InfoChip label="Slot" size="sm">{item.slot}</InfoChip>
             <InfoChip label="Rarity" size="sm">{item.rarity}</InfoChip>
+            {item.itemLevel !== null && <InfoChip label="iLvl" size="sm">{item.itemLevel}</InfoChip>}
+              {item.requiredLevel !== null && <InfoChip label="Level" size="sm">{item.requiredLevel}</InfoChip>}
+              {item.levelInterval && (
+                <InfoChip label="Range" size="sm">{`${item.levelInterval[0]}-${item.levelInterval[1]}`}</InfoChip>
+              )}
             {item.corrupted && <InfoChip label="State" size="sm">Corrupted</InfoChip>}
             {item.mods.length > 0 && <InfoChip label="Mods" size="sm">{item.mods.length}</InfoChip>}
           </div>
@@ -169,7 +289,7 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
   }
 
   return (
-    <div style={{ padding: 14, maxWidth: 900, margin: '0 auto', color: 'var(--text, #f5f5f5)' }}>
+    <div style={{ padding: 14, maxWidth: 1040, margin: '0 auto', color: 'var(--text, #f5f5f5)' }}>
       <h2 style={{ margin: 0, fontSize: 16 }}>Scalpel Importer</h2>
       <p style={{ marginTop: 4, marginBottom: 10, fontSize: 11, color: 'var(--text-dim, #9b9b9b)' }}>
         Import PoB export codes, pobb.in links, raw PoB XML, or official .build files.
@@ -177,7 +297,7 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
 
       <Section title="Import Input">
         <Textarea
-          rows={5}
+          rows={4}
           fullWidth
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -222,14 +342,6 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
         <div style={{ marginTop: 8 }}>
           <ErrorBanner message={error} inline />
         </div>
-
-        <div style={{ marginTop: 8 }}>
-          <Notice
-            icon={<span>i</span>}
-            title="Tip"
-            body="For pobb.in links the plugin requests /raw from pobb.in, then parses the returned code."
-          />
-        </div>
       </Section>
 
       {build && (
@@ -251,41 +363,43 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
             )}
           </Section>
 
-          <Section title="Skill Sets">
-            {build.skillSets.length > 1 && (
-              <div style={{ marginBottom: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {build.skillSets.map((set, index) => (
-                  <Button
-                    key={set.id}
-                    variant={index === skillSetIndex ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => setSkillSetIndex(index)}
-                  >
-                    {set.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <SkillGroups groups={activeSkillSet?.skillGroups ?? []} />
-          </Section>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
+            <Section title="Skill Sets">
+              {build.skillSets.length > 1 && (
+                <div style={{ marginBottom: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {build.skillSets.map((set, index) => (
+                    <Button
+                      key={set.id}
+                      variant={index === skillSetIndex ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => setSkillSetIndex(index)}
+                    >
+                      {set.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <SkillGroups groups={activeSkillSet?.skillGroups ?? []} />
+            </Section>
 
-          <Section title="Item Sets">
-            {build.itemSets.length > 1 && (
-              <div style={{ marginBottom: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {build.itemSets.map((set, index) => (
-                  <Button
-                    key={set.id}
-                    variant={index === itemSetIndex ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => setItemSetIndex(index)}
-                  >
-                    {set.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <Items items={activeItemSet?.items ?? []} />
-          </Section>
+            <Section title="Item Sets">
+              {build.itemSets.length > 1 && (
+                <div style={{ marginBottom: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {build.itemSets.map((set, index) => (
+                    <Button
+                      key={set.id}
+                      variant={index === itemSetIndex ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => setItemSetIndex(index)}
+                    >
+                      {set.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <Items items={activeItemSet?.items ?? []} />
+            </Section>
+          </div>
         </>
       )}
     </div>
