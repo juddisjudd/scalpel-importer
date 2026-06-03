@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UploadOne } from '@icon-park/react'
@@ -25,10 +25,11 @@ function typeLabel(type: 'skill' | 'support' | 'spirit'): string {
   return 'Skill'
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
     <section
       style={{
+        width: '100%',
         marginTop: 12,
         padding: 12,
         borderRadius: 6,
@@ -40,6 +41,92 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       {children}
     </section>
   )
+}
+
+function CollapsibleSection({
+  title,
+  expanded,
+  onToggle,
+  children,
+}: {
+  title: string
+  expanded: boolean
+  onToggle: () => void
+  children: ReactNode
+}): JSX.Element {
+  return (
+    <section
+      style={{
+        marginTop: 12,
+        padding: 12,
+        borderRadius: 6,
+        border: '1px solid var(--border, rgba(255,255,255,0.1))',
+        background: 'rgba(255,255,255,0.03)',
+      }}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        style={{
+          all: 'unset',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          width: '100%',
+          color: 'var(--text-dim, #9b9b9b)',
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: 12 }}>{title}</h3>
+        <span style={{ fontSize: 11, opacity: 0.9 }}>{expanded ? 'Collapse' : 'Expand'}</span>
+      </button>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateRows: expanded ? '1fr' : '0fr',
+          transition: 'grid-template-rows 180ms ease, opacity 180ms ease, margin-top 180ms ease',
+          opacity: expanded ? 1 : 0,
+          marginTop: expanded ? 8 : 0,
+        }}
+      >
+        <div style={{ overflow: 'hidden' }}>{children}</div>
+      </div>
+    </section>
+  )
+}
+
+const RARITY_THEME: Record<ImportedItem['rarity'], { accent: string; border: string; background: string; muted: string }> = {
+  Normal: {
+    accent: '#c8c8c8',
+    border: 'rgba(200,200,200,0.28)',
+    background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.02))',
+    muted: 'rgba(255,255,255,0.55)',
+  },
+  Magic: {
+    accent: '#8888ff',
+    border: 'rgba(136,136,255,0.4)',
+    background: 'linear-gradient(180deg, rgba(136,136,255,0.14), rgba(20,20,40,0.2))',
+    muted: 'rgba(176,176,255,0.7)',
+  },
+  Rare: {
+    accent: '#ffff77',
+    border: 'rgba(255,255,119,0.45)',
+    background: 'linear-gradient(180deg, rgba(255,255,119,0.14), rgba(45,35,10,0.28))',
+    muted: 'rgba(255,241,171,0.8)',
+  },
+  Unique: {
+    accent: '#af6025',
+    border: 'rgba(175,96,37,0.5)',
+    background: 'linear-gradient(180deg, rgba(175,96,37,0.18), rgba(48,24,10,0.3))',
+    muted: 'rgba(231,186,151,0.8)',
+  },
+}
+
+function getRarityTheme(rarity: ImportedItem['rarity']): (typeof RARITY_THEME)[ImportedItem['rarity']] {
+  return RARITY_THEME[rarity]
 }
 
 function SkillGroups({ groups }: { groups: ImportedSkillGroup[] }): JSX.Element {
@@ -83,112 +170,38 @@ function Items({ items }: { items: ImportedItem[] }): JSX.Element {
   }
 
   return (
-    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
       {items.map((item, idx) => (
+        (() => {
+          const theme = getRarityTheme(item.rarity)
+          const isOpen = openCardIndex === idx
+
+          return (
         <div
           key={`${item.slot}-${item.name}-${idx}`}
           style={{
             position: 'relative',
-            zIndex: openCardIndex === idx ? 40 : 1,
-            border: '1px solid var(--border, rgba(255,255,255,0.1))',
-            borderRadius: 5,
-            padding: 8,
-            background: 'rgba(0,0,0,0.18)',
-            transition: 'border-color 120ms ease, background 120ms ease',
+            zIndex: isOpen ? 2 : 1,
+            border: `1px solid ${theme.border}`,
+            borderRadius: 8,
+            padding: 10,
+            background: theme.background,
+            boxShadow: isOpen ? `0 0 0 1px ${theme.border}, 0 14px 28px rgba(0,0,0,0.28)` : '0 1px 0 rgba(255,255,255,0.02)',
+            transition: 'transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, background 120ms ease',
+            transform: isOpen ? 'translateY(-1px)' : 'translateY(0)',
+            overflow: 'hidden',
           }}
           onMouseEnter={() => setOpenCardIndex(idx)}
           onMouseLeave={() => setOpenCardIndex((current) => (current === idx ? null : current))}
         >
-          {openCardIndex === idx && (
-            <div
-              role="tooltip"
-              aria-label="Item details"
-              style={{
-                position: 'absolute',
-                top: 8,
-                right: 8,
-                zIndex: 60,
-                pointerEvents: 'none',
-                width: 360,
-                maxWidth: 'min(360px, 82vw)',
-                maxHeight: 280,
-                overflowY: 'auto',
-                padding: 12,
-                borderRadius: 8,
-                border: '1px solid var(--border, rgba(255,255,255,0.18))',
-                background: 'rgba(15,15,15,0.98)',
-                boxShadow: '0 12px 28px rgba(0,0,0,0.45)',
-                backdropFilter: 'blur(2px)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 11 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.35 }}>{item.name}</div>
-                  {item.base !== item.name && (
-                    <div style={{ fontSize: 11, color: 'var(--text-dim, #9b9b9b)', marginTop: 2 }}>{item.base}</div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <InfoChip label="Slot" size="sm">{item.slot}</InfoChip>
-                  <InfoChip label="Rarity" size="sm">{item.rarity}</InfoChip>
-                  {item.itemLevel !== null && <InfoChip label="iLvl" size="sm">{item.itemLevel}</InfoChip>}
-                  {item.requiredLevel !== null && <InfoChip label="Level" size="sm">{item.requiredLevel}</InfoChip>}
-                  {item.levelInterval && (
-                    <InfoChip label="Range" size="sm">{`${item.levelInterval[0]}-${item.levelInterval[1]}`}</InfoChip>
-                  )}
-                  <InfoChip label="Mods" size="sm">{item.mods.length}</InfoChip>
-                  {item.corrupted && <InfoChip label="State" size="sm">Corrupted</InfoChip>}
-                </div>
-
-                <div>
-                  <div style={{ fontSize: 10, color: 'var(--text-dim, #9b9b9b)', marginBottom: 4, letterSpacing: 0.2 }}>
-                    Modifiers
-                  </div>
-                  {item.mods.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {item.mods.map((mod, modIdx) => (
-                        <div
-                          key={`${item.name}-mod-${modIdx}`}
-                          style={{
-                            lineHeight: 1.35,
-                            padding: '3px 6px',
-                            borderRadius: 4,
-                            background: 'rgba(255,255,255,0.035)',
-                          }}
-                        >
-                          {mod}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div style={{ color: 'var(--text-dim, #9b9b9b)' }}>No explicit mods found.</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              fontSize: 10,
-              color: 'var(--text-dim, #9b9b9b)',
-              pointerEvents: 'none',
-              opacity: 0.9,
-            }}
-          >
-            Hover for details
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div
                 style={{
-                  fontWeight: 600,
-                  fontSize: 12,
+                  fontWeight: 700,
+                  fontSize: 13,
+                  lineHeight: 1.2,
+                  color: theme.accent,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -201,8 +214,8 @@ function Items({ items }: { items: ImportedItem[] }): JSX.Element {
                 <div
                   style={{
                     fontSize: 11,
-                    color: 'var(--text-dim, #9b9b9b)',
-                    marginTop: 2,
+                    color: theme.muted,
+                    marginTop: 3,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -213,19 +226,106 @@ function Items({ items }: { items: ImportedItem[] }): JSX.Element {
                 </div>
               )}
             </div>
+            <div
+              style={{
+                flexShrink: 0,
+                fontSize: 10,
+                letterSpacing: 0.4,
+                textTransform: 'uppercase',
+                color: theme.accent,
+                border: `1px solid ${theme.border}`,
+                borderRadius: 999,
+                padding: '3px 8px',
+                background: 'rgba(0,0,0,0.18)',
+              }}
+            >
+              {item.rarity}
+            </div>
           </div>
-          <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+
+          <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <InfoChip label="Slot" size="sm">{item.slot}</InfoChip>
-            <InfoChip label="Rarity" size="sm">{item.rarity}</InfoChip>
             {item.itemLevel !== null && <InfoChip label="iLvl" size="sm">{item.itemLevel}</InfoChip>}
-              {item.requiredLevel !== null && <InfoChip label="Level" size="sm">{item.requiredLevel}</InfoChip>}
-              {item.levelInterval && (
-                <InfoChip label="Range" size="sm">{`${item.levelInterval[0]}-${item.levelInterval[1]}`}</InfoChip>
-              )}
+            {item.requiredLevel !== null && <InfoChip label="Level" size="sm">{item.requiredLevel}</InfoChip>}
+            {item.levelInterval && <InfoChip label="Range" size="sm">{`${item.levelInterval[0]}-${item.levelInterval[1]}`}</InfoChip>}
             {item.corrupted && <InfoChip label="State" size="sm">Corrupted</InfoChip>}
             {item.mods.length > 0 && <InfoChip label="Mods" size="sm">{item.mods.length}</InfoChip>}
           </div>
+
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 10,
+              color: theme.muted,
+              letterSpacing: 0.2,
+              textTransform: 'uppercase',
+            }}
+          >
+            {isOpen ? 'Expanded view' : 'Hover to expand'}
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateRows: isOpen ? '1fr' : '0fr',
+              opacity: isOpen ? 1 : 0,
+              transition: 'grid-template-rows 160ms ease, opacity 160ms ease, margin-top 160ms ease',
+              marginTop: isOpen ? 10 : 0,
+            }}
+          >
+            <div style={{ overflow: 'hidden' }}>
+              <div
+                style={{
+                  paddingTop: 10,
+                  borderTop: `1px solid ${theme.border}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  fontSize: 11,
+                }}
+              >
+              <div>
+                <div style={{ fontSize: 10, color: theme.muted, marginBottom: 4, letterSpacing: 0.2, textTransform: 'uppercase' }}>
+                  Details
+                </div>
+                <div style={{ display: 'grid', gap: 4, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                  <div>Rarity: {item.rarity}</div>
+                  <div>Slot: {item.slot}</div>
+                  <div>iLvl: {item.itemLevel ?? 'n/a'}</div>
+                  <div>Level: {item.requiredLevel ?? 'n/a'}</div>
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 10, color: theme.muted, marginBottom: 4, letterSpacing: 0.2, textTransform: 'uppercase' }}>
+                  Modifiers
+                </div>
+                {item.mods.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {item.mods.map((mod, modIdx) => (
+                      <div
+                        key={`${item.name}-mod-${modIdx}`}
+                        style={{
+                          lineHeight: 1.35,
+                          padding: '4px 6px',
+                          borderRadius: 4,
+                          background: 'rgba(255,255,255,0.04)',
+                        }}
+                      >
+                        {mod}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: theme.muted }}>No explicit mods found.</div>
+                )}
+              </div>
+              </div>
+            </div>
+          </div>
         </div>
+          )
+        })()
       ))}
     </div>
   )
@@ -236,6 +336,7 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
   const [build, setBuild] = useState<ImportedBuild | null>(() => loadStoredBuild())
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [skillSetExpanded, setSkillSetExpanded] = useState(true)
   const [skillSetIndex, setSkillSetIndex] = useState(build?.activeSkillSet ?? 0)
   const [itemSetIndex, setItemSetIndex] = useState(build?.activeItemSet ?? 0)
 
@@ -295,54 +396,69 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
         Import PoB export codes, pobb.in links, raw PoB XML, or official .build files.
       </p>
 
-      <Section title="Import Input">
-        <Textarea
-          rows={4}
-          fullWidth
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Paste a PoB code, pobb.in URL, XML export, or .build JSON"
-        />
-
-        <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="primary" onClick={() => runImport(input)} disabled={!input.trim() || loading}>
-            {loading ? 'Importing...' : 'Import from Text'}
-          </Button>
-
-          <label
+      {build ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12, marginBottom: 12 }}>
+          <Button
+            variant="primary"
+            onClick={onClear}
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              border: '1px solid var(--border, rgba(255,255,255,0.1))',
-              borderRadius: 5,
-              padding: '6px 10px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.6 : 1,
+              background: '#8b1e1e',
+              border: '1px solid rgba(255,120,120,0.45)',
+              color: '#fff',
+              boxShadow: '0 10px 20px rgba(139,30,30,0.2)',
             }}
           >
-            <UploadOne theme="outline" size="14" fill="currentColor" />
-            <span style={{ fontSize: 12 }}>Import .build/.json file</span>
-            <input
-              type="file"
-              accept=".build,.json,.txt"
-              onChange={onFileChange}
-              disabled={loading}
-              style={{ display: 'none' }}
-            />
-          </label>
-
-          {build && (
-            <Button variant="ghost" onClick={onClear}>
-              Clear Imported Build
-            </Button>
-          )}
+            Reset Imported Build
+          </Button>
         </div>
+      ) : (
+        <Section title="Import Input">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Textarea
+              rows={4}
+              fullWidth
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Paste a PoB code, pobb.in URL, XML export, or .build JSON"
+            />
 
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Button variant="primary" onClick={() => runImport(input)} disabled={!input.trim() || loading}>
+                {loading ? 'Importing...' : 'Import from Text'}
+              </Button>
+
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  border: '1px solid var(--border, rgba(255,255,255,0.1))',
+                  borderRadius: 5,
+                  padding: '6px 10px',
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  opacity: loading ? 0.6 : 1,
+                }}
+              >
+                <UploadOne theme="outline" size="14" fill="currentColor" />
+                <span style={{ fontSize: 12 }}>Import .build/.json file</span>
+                <input
+                  type="file"
+                  accept=".build,.json,.txt"
+                  onChange={onFileChange}
+                  disabled={loading}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+          </div>
+        </Section>
+      )}
+
+      {!build && (
         <div style={{ marginTop: 8 }}>
           <ErrorBanner message={error} inline />
         </div>
-      </Section>
+      )}
 
       {build && (
         <>
@@ -364,7 +480,11 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
           </Section>
 
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
-            <Section title="Skill Sets">
+            <CollapsibleSection
+              title={`Skill Sets (${build.skillSets.length})`}
+              expanded={skillSetExpanded}
+              onToggle={() => setSkillSetExpanded((current) => !current)}
+            >
               {build.skillSets.length > 1 && (
                 <div style={{ marginBottom: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {build.skillSets.map((set, index) => (
@@ -380,7 +500,7 @@ function Panel({ ctx }: { ctx: ScalpelPluginContext }): JSX.Element {
                 </div>
               )}
               <SkillGroups groups={activeSkillSet?.skillGroups ?? []} />
-            </Section>
+            </CollapsibleSection>
 
             <Section title="Item Sets">
               {build.itemSets.length > 1 && (
